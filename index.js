@@ -376,6 +376,12 @@ app.get("/api/geocode", limiter(20, 60 * 1000), async (req, res) => {
 });
 
 // ---------- Chat ----------
+app.get("/api/chat/status", limiter(30, 60 * 1000), async (req, res) => {
+  const st = await ent.status(req);
+  if (!st) return res.status(400).json({ error: "bad_request" });
+  res.json({ left: st.left, limit: st.limit, plus: st.plus });
+});
+
 app.post("/api/chat", limiter(20, 60 * 1000), async (req, res) => {
   try {
     const st = await ent.status(req);

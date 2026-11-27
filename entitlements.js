@@ -94,7 +94,10 @@ const plusCache = new Map(); // installId -> { plus, at }
 async function isPlus(id, claimed) {
   if (!RC_SECRET) return TRUST_CLIENT_PLUS && claimed;
   const hit = plusCache.get(id);
-  if (hit && Date.now() - hit.at < 5 * 60 * 1000) return hit.plus;
+  // If the client claims Plus after a fresh purchase, re-verify with RevenueCat after a short 5s cooldown
+  // instead of locking a paying user out for 5 minutes behind a stale negative cache entry.
+  const ttl = hit && !hit.plus && claimed ? 5 * 1000 : 5 * 60 * 1000;
+  if (hit && Date.now() - hit.at < ttl) return hit.plus;
   try {
     const r = await fetch(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(id)}`, {
       headers: { Authorization: `Bearer ${RC_SECRET}`, "Content-Type": "application/json" },
