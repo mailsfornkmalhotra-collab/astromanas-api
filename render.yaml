@@ -8,6 +8,10 @@ services:
     envVars:
       - key: GEMINI_API_KEY
         sync: false
+      - key: GEMINI_API_BASE
+        sync: false
+      - key: PROXY_SECRET
+        sync: false
       - key: REVENUECAT_SECRET_KEY
         sync: false
       - key: UPSTASH_REDIS_REST_URL

@@ -12,7 +12,13 @@ const KEY = process.env.GEMINI_API_KEY;
 // Prefer stable flash models first; previews often hit free-tier daily caps.
 const MODELS = (process.env.GEMINI_MODELS || process.env.GEMINI_MODEL || "gemini-2.5-flash,gemini-3.5-flash-lite,gemini-3-flash-preview")
   .split(",").map((m) => m.trim()).filter(Boolean);
-const endpoint = (m) => `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`;
+// Optional US/EU proxy base (e.g. Vercel iad1) when the host region is blocked by Gemini free-tier geo rules.
+const GEMINI_API_BASE = (process.env.GEMINI_API_BASE || "https://generativelanguage.googleapis.com/v1beta").replace(/\/$/, "");
+const PROXY_SECRET = process.env.PROXY_SECRET || "";
+const endpoint = (m) =>
+  GEMINI_API_BASE.includes("generativelanguage.googleapis.com")
+    ? `${GEMINI_API_BASE}/models/${m}:generateContent`
+    : `${GEMINI_API_BASE}?model=${encodeURIComponent(m)}`;
 
 const app = express();
 app.disable("x-powered-by");
@@ -79,9 +85,12 @@ async function gemini({ system, parts, history = [], schema, temperature = 0, se
     };
     let r;
     try {
+      const headers = { "Content-Type": "application/json" };
+      if (GEMINI_API_BASE.includes("generativelanguage.googleapis.com")) headers["x-goog-api-key"] = KEY;
+      else if (PROXY_SECRET) headers["x-proxy-secret"] = PROXY_SECRET;
       r = await fetch(endpoint(model), {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": KEY },
+        headers,
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(40000),
       });
