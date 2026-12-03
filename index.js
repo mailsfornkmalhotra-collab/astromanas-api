@@ -9,7 +9,8 @@ const ent = require("./entitlements");
 const PORT = process.env.PORT || 8787;
 const KEY = process.env.GEMINI_API_KEY;
 // Free-tier quotas are per model, so we try several in order when one is exhausted or busy.
-const MODELS = (process.env.GEMINI_MODELS || "gemini-3-flash-preview,gemini-2.5-flash,gemini-3.5-flash-lite")
+// Prefer stable flash models first; previews often hit free-tier daily caps.
+const MODELS = (process.env.GEMINI_MODELS || process.env.GEMINI_MODEL || "gemini-2.5-flash,gemini-3.5-flash-lite,gemini-3-flash-preview")
   .split(",").map((m) => m.trim()).filter(Boolean);
 const endpoint = (m) => `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`;
 
@@ -67,7 +68,12 @@ async function gemini({ system, parts, history = [], schema, temperature = 0, se
         temperature,
         seed,
         maxOutputTokens,
-        thinkingConfig: model.startsWith("gemini-3") ? { thinkingLevel: "low" } : { thinkingBudget: 0 },
+        // gemini-3.* uses thinkingLevel; 2.5 accepts thinkingBudget:0; some lite models reject thinkingConfig entirely.
+        ...(model.startsWith("gemini-3")
+          ? { thinkingConfig: { thinkingLevel: "low" } }
+          : model.includes("2.5")
+            ? { thinkingConfig: { thinkingBudget: 0 } }
+            : {}),
         ...(schema ? { responseMimeType: "application/json", responseSchema: schema } : {}),
       },
     };
