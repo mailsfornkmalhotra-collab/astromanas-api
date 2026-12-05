@@ -3,6 +3,7 @@ services:
   - type: web
     name: astromanas-api
     runtime: docker
+    region: singapore
     plan: free
     healthCheckPath: /health
     envVars:
@@ -24,3 +25,19 @@ services:
         value: "1.0.0"
       - key: MIN_VERSION
         value: "1.0.0"
+  # Gemini's free tier rejects calls from Singapore. This proxy runs in Oregon and is the
+  # long-term GEMINI_API_BASE for astromanas-api. Copy GEMINI_API_KEY and PROXY_SECRET onto it.
+  - type: web
+    name: astromanas-gemini
+    runtime: node
+    region: oregon
+    plan: free
+    rootDir: gemini-proxy
+    buildCommand: node -e "process.exit(0)"
+    startCommand: node server.js
+    healthCheckPath: /
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: PROXY_SECRET
+        sync: false
